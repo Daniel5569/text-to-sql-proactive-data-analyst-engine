@@ -55,7 +55,7 @@ export default function Home() {
     <main className="appShell">
       <section className="topbar" aria-label="Workspace summary">
         <div>
-          <p className="eyebrow">Governed analytics agent</p>
+          <p className="eyebrow">Two known questions, fixed rules, no AI model</p>
           <h1>Text-to-SQL Proactive Data Analyst Engine</h1>
           <p className="subtitle">
             Accept channel events, resolve questions through a semantic layer, validate SQL with fail-closed

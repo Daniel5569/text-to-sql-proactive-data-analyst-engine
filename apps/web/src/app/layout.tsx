@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Text-to-SQL Proactive Data Analyst Engine",
-  description: "Async MCP-style data analyst engine with semantic SQL validation."
+  description: "SQL validation and read-only execution demo. Two known questions, no AI model."
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
