@@ -72,11 +72,16 @@ describe("POST /api/analysis", () => {
     const response = await POST(jsonRequest(body));
 
     expect(response.status).toBe(202);
-    expect(await response.json()).toMatchObject({ analysisRequestId: "00000000-0000-4000-8000-000000000001", status: "queued" });
+    expect(await response.json()).toMatchObject({
+      analysisRequestId: "00000000-0000-4000-8000-000000000001",
+      status: "queued"
+    });
   });
 
   it("returns 503 when Redis admission fails", async () => {
-    vi.mocked(createAnalysisRequest).mockRejectedValueOnce(new QueueAdmissionError("00000000-0000-4000-8000-000000000001"));
+    vi.mocked(createAnalysisRequest).mockRejectedValueOnce(
+      new QueueAdmissionError("00000000-0000-4000-8000-000000000001")
+    );
 
     const response = await POST(jsonRequest(body));
 
