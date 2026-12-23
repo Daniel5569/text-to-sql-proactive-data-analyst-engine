@@ -8,44 +8,36 @@ const questions = [
   "SELECT * FROM analytics_orders"
 ];
 
-const events = [
-  {
-    time: "00:00",
-    event: "analysis.accepted",
-    detail: "Requester, org slug, and semantic profile validated"
-  },
-  { time: "00:01", event: "planner.resolved", detail: "Question mapped to governed monthly_revenue metric" },
-  {
-    time: "00:02",
-    event: "sql.validated",
-    detail: "Read-only SELECT, allowed tables, static limit, no wildcard"
-  },
-  { time: "00:04", event: "chart.persisted", detail: "Payload stored with row count and execution timing" }
+const records = [
+  { step: "Step 1", record: "analysis.accepted", detail: "Audit event: channel, requester and organization" },
+  { step: "Step 2", record: "Query attempt", detail: "SQL, validator result, row count and run time" },
+  { step: "Step 3", record: "Chart payload", detail: "Rows, chart type and title" },
+  { step: "Step 4", record: "analysis.completed", detail: "Audit event: metric, row count and run time" }
 ];
 
 export default function Home() {
   const [question, setQuestion] = useState(questions[0]);
   const [organizationSlug, setOrganizationSlug] = useState("demo-co");
-  const [status, setStatus] = useState<"queued" | "completed" | "rejected">("completed");
+  const [status, setStatus] = useState<"queued" | "completed" | "rejected" | "failed">("completed");
 
   const sql = useMemo(() => {
     if (/active customers/i.test(question)) {
-      return "SELECT status, COUNT(*) AS customer_count FROM analytics_customers WHERE organization_id = 1 GROUP BY status ORDER BY status LIMIT 10";
+      return "SELECT status, COUNT(id) AS customer_count FROM analytics_customers WHERE organization_id = 1 GROUP BY status ORDER BY status LIMIT 10";
     }
     if (/select \*/i.test(question)) {
-      return "Rejected: wildcard projection is blocked before execution";
+      return "Rejected: unsupported_business_term. Typed SQL is never run, only the two known questions are answered";
     }
     return "SELECT order_month, SUM(revenue_cents) AS revenue_cents FROM analytics_orders WHERE organization_id = 1 GROUP BY order_month ORDER BY order_month LIMIT 12";
   }, [question]);
 
   function runAnalysis() {
-    setStatus(
-      sql.startsWith("Rejected") || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(organizationSlug)
-        ? "rejected"
-        : "queued"
-    );
+    if (sql.startsWith("Rejected")) {
+      setStatus("failed");
+      return;
+    }
+    setStatus(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(organizationSlug) ? "queued" : "rejected");
     window.setTimeout(() => {
-      if (!sql.startsWith("Rejected") && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(organizationSlug)) {
+      if (/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(organizationSlug)) {
         setStatus("completed");
       }
     }, 450);
@@ -121,15 +113,15 @@ export default function Home() {
           <div className="panelHeader">
             <div>
               <p className="eyebrow">Audit trail</p>
-              <h2>Governance events</h2>
+              <h2>Saved for an answered question</h2>
             </div>
           </div>
 
           <div className="timeline">
-            {events.map((item) => (
-              <article className="timelineItem" key={item.event}>
-                <span>{item.time}</span>
-                <strong>{item.event}</strong>
+            {records.map((item) => (
+              <article className="timelineItem" key={item.step}>
+                <span>{item.step}</span>
+                <strong>{item.record}</strong>
                 <small>{item.detail}</small>
               </article>
             ))}
