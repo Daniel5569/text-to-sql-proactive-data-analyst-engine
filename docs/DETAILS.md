@@ -4,7 +4,7 @@ Full technical text. The short version is in the [README](../README.md).
 
 [![CI](https://github.com/Daniel5569/text-to-sql-proactive-data-analyst-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Daniel5569/text-to-sql-proactive-data-analyst-engine/actions/workflows/ci.yml)
 
-![Web page: sample question, fixed SQL query and recorded steps](screenshot.png)
+![Web page: sample question, fixed SQL query and saved records](screenshot.png)
 
 The page is a static walkthrough: its buttons do not call the API.
 
