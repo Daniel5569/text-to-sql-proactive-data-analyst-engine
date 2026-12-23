@@ -16,7 +16,7 @@ The screenshot shows an earlier version of the page. The page is a static walkth
 
 Portfolio demo of the safety steps around text-to-SQL: business terms, SQL validation, read-only execution, and an audit record for each request.
 
-> **What it answers today:** one question, recognised by keyword: `revenue` (by month). A second keyword, `active customers` (by status), is recognised too, but its fixed query uses `COUNT(*)` and the validator rejects every `*`, so the request ends as `rejected` with `wildcard_rejected`. Each keyword maps to a fixed SQL query. **No AI model is used, and there is no Slack connection.** Any other question is refused.
+> **What it answers today:** two questions, recognised by keyword: `revenue` (by month) and `active customers` (by status). Each keyword maps to a fixed SQL query. **No AI model is used, and there is no Slack connection.** Any other question is refused.
 
 ## What "proactive" means
 

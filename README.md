@@ -41,8 +41,7 @@ Next.js, TypeScript, Python, FastAPI, sqlglot, Redis Streams, PostgreSQL and Doc
 
 ## What works and what doesn't
 
-- Works: the question about `revenue`, always answered by month, even if you ask for a single quarter.
-- Does not work yet: the question about `active customers`. The term is recognised, but the validator rejects its query because it contains `COUNT(*)`.
+- Works: two questions. `revenue` is always answered by month, even if you ask for a single quarter. `active customers` is answered by status.
 - Any other question is refused, and the reason is saved.
 - No AI model is used. Questions are recognised by keyword.
 - No Slack connection, no scheduled jobs, no login. "Proactive" describes the goal, not a finished feature.

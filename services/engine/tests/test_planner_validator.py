@@ -11,6 +11,14 @@ def test_plan_query_generates_bounded_monthly_revenue_sql() -> None:
     assert validate_sql(plan.sql).accepted is True
 
 
+def test_plan_query_active_customers_passes_the_validator() -> None:
+    plan = plan_query("How many active customers do we have?", organization_id=1)
+
+    assert "FROM analytics_customers" in plan.sql
+    assert plan.chart_type == "bar"
+    assert validate_sql(plan.sql).accepted is True
+
+
 def test_validator_rejects_mutating_statements() -> None:
     result = validate_sql("DELETE FROM analytics_orders")
 

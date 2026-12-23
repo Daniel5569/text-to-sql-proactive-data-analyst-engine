@@ -36,7 +36,7 @@ def plan_query(question: str, organization_id: int) -> QueryPlan:
             question=question,
             metric=resolution.metric,
             sql=(
-                "SELECT status, COUNT(*) AS customer_count "
+                "SELECT status, COUNT(id) AS customer_count "
                 "FROM analytics_customers "
                 f"WHERE organization_id = {org_id} "
                 "GROUP BY status "
