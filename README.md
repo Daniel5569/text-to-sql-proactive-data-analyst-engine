@@ -10,13 +10,15 @@
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Daniel5569/text-to-sql-proactive-data-analyst-engine&root-directory=apps/web)
 
-Production-shaped portfolio case study for AI-native teams building proactive business analysts, Slack data agents, and safe text-to-SQL systems over relational data.
+Portfolio demo of the safety steps around text-to-SQL: business terms, SQL validation, read-only execution, and an audit record for each request.
+
+> **What it answers today:** two questions, recognised by keyword: `revenue` (by month) and `active customers` (by status). Each one maps to a fixed SQL query. **No AI model is used, and there is no Slack connection.** Any other question is refused.
 
 ## What "proactive" means
 
-Most text-to-SQL systems are reactive: a user asks a question and the system responds. This engine is designed for **proactive** data analyst workflows — it can be triggered by scheduled jobs, Slack events, or upstream pipeline signals, and it delivers results asynchronously. The analyst does not wait at a prompt; the system works in the background and surfaces answers through existing channels (Slack, dashboard, email).
+Most text-to-SQL systems are reactive: a user asks a question and the system responds. The name describes the goal: a system that other programs can trigger and that answers later. What exists is the asynchronous part: any program can call the API, the work happens in the background, and the result is read back from the API. Scheduled jobs and delivery to Slack or email are not implemented.
 
-The control flow is: event admission → `202 Accepted` → Redis Stream dispatch → semantic planning → SQL validation → sandbox execution → chart generation. The user never blocks on a synchronous query.
+The control flow is: event admission → `202 Accepted` → Redis Stream dispatch → keyword lookup → SQL validation → read-only execution → chart data (JSON). The user never blocks on a synchronous query.
 
 ## SQL Safety — the core differentiator
 
@@ -26,44 +28,37 @@ This engine enforces safety at the Python layer before any query runs:
 
 | Check | What it blocks |
 |-------|---------------|
-| **Semantic layer** | Queries that reference tables or columns outside governed definitions |
+| **Semantic layer** | Questions that do not contain a known business term |
 | **Parser-backed validation** | Malformed SQL and any statement that is not a `SELECT` |
 | **Write rejection** | `INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `ALTER` — all rejected |
-| **Sensitive table blocklist** | Configurable list of tables that must never be queried |
-| **Read-only sandbox** | All queries execute inside a `BEGIN; ... ROLLBACK` transaction |
-| **Query timeout** | Configurable wall-clock limit; long-running queries are killed |
+| **Table allowlist** | Any table except the two demo analytics tables |
+| **Read-only transaction** | All queries execute inside a PostgreSQL `READ ONLY` transaction |
+| **Query timeout** | Fixed at 5 seconds with `statement_timeout` |
 
-Queries that fail any check are dead-lettered with a structured error code — never silently dropped.
+Refused requests are saved with status `failed` or `rejected` and a reason. Only malformed queue messages go to the dead-letter stream.
 
 ## Example queries
 
 ```
-User: "Show me MRR for Q2 by customer tier"
-→ Semantic layer maps "MRR" → governed metric definition
-→ Python generates: SELECT tier, SUM(mrr) FROM analytics.subscriptions
-                    WHERE quarter = 'Q2-2026' GROUP BY tier
-→ Validator: SELECT only, governed tables only, no sensitive columns ✓
-→ Executes in read-only sandbox → returns chart payload
+User: "Show revenue by month"
+→ keyword "revenue" → fixed query on analytics_orders, with LIMIT 12
+→ validator accepts it → runs read-only → chart data saved
 ```
 
 ```
-User: "Delete all test accounts"
-→ Python validator: DELETE statement → blocked immediately
-→ Error: WRITE_NOT_ALLOWED — returned as structured dead-letter
+User: "Show executive salaries"
+→ no known term → refused with "unsupported_business_term"
+→ nothing reaches the analytics tables
 ```
 
-```
-User: "Show me salaries"
-→ Semantic layer: 'salaries' not in governed definitions
-→ Error: UNMAPPED_METRIC — query never reaches the database
-```
+The validator is also tested on its own with SQL a model might write one day (writes, several statements, other tables, wildcards).
 
 The monorepo demonstrates a two-runtime Node.js + Python architecture:
 
 - **Node.js / Next.js** owns event ingestion, MCP-style tool metadata, request persistence, and Redis Stream dispatch.
 - **Python / FastAPI** owns semantic resolution, SQL planning, read-only validation, sandbox execution, and chart payload generation.
 - **Redis Streams** decouple user-facing event admission from query planning and execution.
-- **PostgreSQL** stores semantic definitions, request state, query attempts, audit events, and demo analytics tables.
+- **PostgreSQL** stores request state, query attempts, audit events, and demo analytics tables. A `semantic_terms` table exists, but the engine reads its terms from the Python code.
 - **Docker Compose** runs the full stack with only the gateway exposed to the host.
 
 ## Why This Exists
@@ -75,7 +70,7 @@ This project treats text-to-SQL as infrastructure: a controlled request pipeline
 ## Demo
 
 
-The demo shows a Slack-style event entering the gateway, a `202 Accepted` response, Redis Stream dispatch, Python semantic planning, read-only SQL validation, and a chart-ready payload.
+The demo shows an API request labelled as Slack entering the gateway, a `202 Accepted` response, Redis Stream dispatch, Python semantic planning, read-only SQL validation, and a chart-ready payload.
 
 ## Architecture
 
@@ -129,9 +124,9 @@ The gateway returns `202 Accepted` after persistence and queue dispatch. It neve
 
 ## Semantic Layer
 
-The semantic layer is intentionally explicit. It maps business phrases such as `revenue`, `active customers`, and `churn` to governed metrics and allowed tables. This prevents the LLM or planner from inventing private schema meanings at runtime.
+The semantic layer is intentionally explicit. It maps two phrases, `revenue` and `active customers`, to a metric and a table.
 
-The public implementation uses deterministic planning rules so the repository is runnable without API keys. The boundary is designed so an LLM can propose candidate SQL while the semantic layer and validator remain authoritative.
+The public implementation uses deterministic planning rules so the repository is runnable without API keys. A model could propose the SQL in place of the fixed queries, with the validator still deciding. That has not been built or tested here.
 
 ## Performance Characteristics
 
@@ -161,7 +156,6 @@ These are local reference characteristics and test guardrails, not hosted produc
 - Python `>=3.11`, developed with `3.12` (`.python-version` is included)
 - Docker Engine `>=24`
 - Docker Compose v2
-- GitHub CLI `gh` for publication automation
 
 Dependency note: the web app is temporarily pinned to `next@16.3.0-canary.43` / `eslint-config-next@16.3.0-canary.43`. On 2026-06-12, the latest stable `16.2.9` still triggers the nested PostCSS audit advisory, while this canary keeps `npm audit --audit-level=moderate` clean. Move back to stable as soon as the patched stable dependency path ships.
 
@@ -257,19 +251,19 @@ Safe data agents require infrastructure judgment: semantic governance, asynchron
 ## Architecture Decisions
 
 **Why a semantic layer instead of sending the raw schema to the model?**
-A raw schema leaks table names, column names, and relationships that should never reach the model — salaries, user PII tables, internal pricing. The semantic layer is a curated, company-controlled vocabulary: `MRR` maps to a governed metric definition; `revenue` maps to a specific column in a specific table. The model works in business language; the layer translates to SQL. This also makes the system unit-testable: governed definitions are deterministic, not probabilistic.
+A raw schema leaks table names, column names, and relationships that should never reach the model — salaries, user PII tables, internal pricing. The semantic layer is a small controlled vocabulary: `revenue` maps to a specific column in a specific table. This also makes the system unit-testable.
 
 **Why Redis Streams instead of a synchronous API call to the Python engine?**
-A text-to-SQL query involves semantic resolution, SQL planning, and sandbox execution — potentially hundreds of milliseconds to several seconds. Holding the HTTP connection open makes the gateway brittle under load. The gateway returns `202 Accepted`, the Python engine processes asynchronously, and the status is polled via the control-plane API. This is the same pattern used by production data agent systems.
+A text-to-SQL query involves semantic resolution, SQL planning, and sandbox execution — potentially hundreds of milliseconds to several seconds. Holding the HTTP connection open makes the gateway brittle under load. The gateway returns `202 Accepted`, the Python engine processes asynchronously, and the status is polled via the control-plane API.
 
 **Why Python for SQL validation and not TypeScript?**
 Python has first-class SQL parsing libraries (sqlparse, sqlglot) that decompose a query into an AST without executing it. Write-rejection and sensitive-table checks run against the AST — there is no regex that reliably blocks all forms of `DELETE`. Python also owns the read-only sandbox execution, keeping the dangerous step isolated from the gateway.
 
 **What does "read-only sandbox" mean exactly?**
-Every query executes inside `BEGIN; ... ROLLBACK`. Even if a query somehow passed validation with a write statement, the transaction is rolled back before it commits. Parser validation is the first line of defense; the sandbox transaction is the second.
+Every query executes inside a PostgreSQL transaction opened as `READ ONLY`. If a write statement somehow passed validation, PostgreSQL would refuse it. Parser validation is the first line of defense; the read-only transaction is the second. It is not a separate database or user.
 
-**Why is the semantic layer stored in PostgreSQL and not config files?**
-Business definitions change — a new metric is added, a table is renamed. A hardcoded schema means a re-deploy every time a definition changes. Storing governed definitions in PostgreSQL means a data analyst can add a new metric without touching application code or triggering a deployment.
+**Where is the semantic layer stored?**
+In the Python code (`semantic_layer.py`). The database has a `semantic_terms` table with the same two terms, but the engine does not read it yet, so adding a term today means changing the code.
 
-**Why dead-letter instead of returning an error to the user?**
-Every query that fails validation — `WRITE_NOT_ALLOWED`, `UNMAPPED_METRIC`, `SYNTAX_ERROR`, `TIMEOUT` — is written to a dead-letter stream with a structured error code. Silent failures are invisible to operators. Dead-letter queues let a data team see exactly what users tried to ask and which validation gate blocked them, which informs semantic layer improvements over time.
+**What happens to a refused question?**
+The request is saved with status `failed` or `rejected`, and the reason goes in the audit table. Messages that cannot be read at all go to the dead-letter stream.

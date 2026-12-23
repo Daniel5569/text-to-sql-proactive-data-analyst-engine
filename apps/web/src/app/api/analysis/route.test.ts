@@ -65,25 +65,30 @@ describe("POST /api/analysis", () => {
 
   it("returns 202 when event admission succeeds", async () => {
     vi.mocked(createAnalysisRequest).mockResolvedValueOnce({
-      analysisRequestId: "analysis-1",
+      analysisRequestId: "00000000-0000-4000-8000-000000000001",
       status: "queued"
     });
 
     const response = await POST(jsonRequest(body));
 
     expect(response.status).toBe(202);
-    expect(await response.json()).toMatchObject({ analysisRequestId: "analysis-1", status: "queued" });
+    expect(await response.json()).toMatchObject({
+      analysisRequestId: "00000000-0000-4000-8000-000000000001",
+      status: "queued"
+    });
   });
 
   it("returns 503 when Redis admission fails", async () => {
-    vi.mocked(createAnalysisRequest).mockRejectedValueOnce(new QueueAdmissionError("analysis-1"));
+    vi.mocked(createAnalysisRequest).mockRejectedValueOnce(
+      new QueueAdmissionError("00000000-0000-4000-8000-000000000001")
+    );
 
     const response = await POST(jsonRequest(body));
 
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({
       error: "queue_admission_failed",
-      analysisRequestId: "analysis-1"
+      analysisRequestId: "00000000-0000-4000-8000-000000000001"
     });
   });
 });
