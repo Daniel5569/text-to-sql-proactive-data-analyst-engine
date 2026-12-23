@@ -4,9 +4,9 @@ Full technical text. The short version is in the [README](../README.md).
 
 [![CI](https://github.com/Daniel5569/text-to-sql-proactive-data-analyst-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Daniel5569/text-to-sql-proactive-data-analyst-engine/actions/workflows/ci.yml)
 
-![Screenshot of an earlier version of the web page](screenshot.png)
+![Web page: sample question, fixed SQL query and recorded steps](screenshot.png)
 
-The screenshot shows an earlier version of the page. The page is a static walkthrough: its buttons do not call the API.
+The page is a static walkthrough: its buttons do not call the API.
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-blue.svg)

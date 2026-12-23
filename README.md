@@ -2,6 +2,10 @@
 
 Ask a business question in plain words, such as "Show revenue by month", and get the numbers from a database through a series of safety checks.
 
+![Web page with a sample question, the fixed SQL query linked to it and the list of recorded steps](docs/screenshot.png)
+
+*The web page is a preview with fixed sample values. Its buttons do not call the API.*
+
 This is a portfolio demonstration with invented data. There is no online demo.
 
 ## How it works
