@@ -30,7 +30,7 @@ export default function Home() {
 
   const sql = useMemo(() => {
     if (/active customers/i.test(question)) {
-      return "SELECT status, COUNT(*) AS customer_count FROM analytics_customers WHERE organization_id = 1 GROUP BY status ORDER BY status LIMIT 10";
+      return "SELECT status, COUNT(id) AS customer_count FROM analytics_customers WHERE organization_id = 1 GROUP BY status ORDER BY status LIMIT 10";
     }
     if (/select \*/i.test(question)) {
       return "Rejected: wildcard projection is blocked before execution";
